@@ -53,7 +53,7 @@ class StatsViewModel(
     private val statRepository: StatRepository
 ) : ViewModel() {
     val backStack = mutableStateListOf<Screen.Stats>(Screen.Stats.Main)
-
+    // 今日数据统计流：实时获取当天的专注与休息时长
     val todayStat = statRepository
         .getTodayStat()
         .stateIn(
@@ -79,11 +79,11 @@ class StatsViewModel(
     private val _lastYearMaxFocus = MutableStateFlow(Long.MAX_VALUE)
     val lastYearMaxFocus = _lastYearMaxFocus.asStateFlow()
 
-    // 当前选择的统计范围
+    // 统计范围状态管理（日、周、月）
     private val _statsRange = MutableStateFlow(StatsRange.Week)
     val statsRange = _statsRange.asStateFlow()
 
-    // 响应式标签统计数据
+    // 饼图数据分析流：响应范围切换，聚合标签数据
     @OptIn(ExperimentalCoroutinesApi::class)
     val tagStats: StateFlow<List<TagStat>> = _statsRange
         .flatMapLatest { range ->
@@ -246,7 +246,7 @@ class StatsViewModel(
                 started = SharingStarted.WhileSubscribed(5000),
                 initialValue = lastYearSummary
             )
-
+    // 专注热力图数据构建
     val lastYearFocusHeatmapData: StateFlow<List<Stat?>> =
         lastYearStatsFlow
             .map { list ->

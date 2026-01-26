@@ -181,12 +181,12 @@ fun SharedTransitionScope.TimerScreen(
     val context = LocalContext.current
 
     val selectedTag by viewModel.selectedTag.collectAsStateWithLifecycle()
-    val focusTags = remember { mutableStateListOf("学习", "工作", "阅读", "运动", "冥想") }
+    val focusTags by viewModel.tagList.collectAsStateWithLifecycle()
 
     var showAddDialog by remember { mutableStateOf(false) }
     var newTagName by remember { mutableStateOf("") }
 
-    // 【新增】鼓励语弹窗状态
+    // 鼓励语弹窗状态
     var currentEncouragement by remember { mutableStateOf("") }
 
     // 监听铃声响起状态 (代表倒计时结束)
@@ -262,7 +262,8 @@ fun SharedTransitionScope.TimerScreen(
                 TextButton(
                     onClick = {
                         if (newTagName.isNotBlank() && !focusTags.contains(newTagName)) {
-                            focusTags.add(newTagName)
+                            // 【修改】调用 ViewModel 的方法
+                            viewModel.addTag(newTagName)
                             viewModel.updateTag(newTagName)
                         }
                         newTagName = ""
@@ -565,11 +566,8 @@ fun SharedTransitionScope.TimerScreen(
                                         modifier = Modifier
                                             .size(16.dp)
                                             .clickable {
-                                                focusTags.remove(tag)
-                                                if (selectedTag == tag) {
-                                                    val next = focusTags.firstOrNull() ?: "默认"
-                                                    viewModel.updateTag(next)
-                                                }
+                                                // 【修改】调用 ViewModel 的方法
+                                                viewModel.removeTag(tag)
                                             }
                                     )
                                 }

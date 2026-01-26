@@ -19,6 +19,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
+import android.os.PowerManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -120,6 +121,13 @@ class TimerService : Service() {
             @Suppress("DEPRECATION") getSystemService(VIBRATOR_SERVICE) as Vibrator
         }
     }
+    // 【新增】WakeLock 定义
+    private val wakeLock by lazy {
+        (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "FocusFlow:TimerLock"
+        )
+    }
     private val cs by lazy { stateRepository.colorScheme }
     private lateinit var notificationStyle: NotificationCompat.ProgressStyle
 
@@ -133,6 +141,7 @@ class TimerService : Service() {
 
     override fun onDestroy() {
         stateRepository.timerState.update { it.copy(serviceRunning = false) }
+        if (wakeLock.isHeld) wakeLock.release()
         runBlocking {
             job.cancel()
             saveTimeToDb()
@@ -161,7 +170,6 @@ class TimerService : Service() {
         return super.onStartCommand(intent, flags, startId)
     }
 
-    // 【核心修复】切换心流模式逻辑优化
     private fun toggleFlowMode() {
         if (_timerState.value.timerRunning) toggleTimer()
 
@@ -176,15 +184,11 @@ class TimerService : Service() {
         val newMode = !_timerState.value.isFlowMode
         val settings = _settingsState.value
 
-        // 这里的 initialTime 很关键：
         // 如果切到心流 (newMode=true)，时间从 0 开始
         // 如果切回番茄 (newMode=false)，时间重置为设定的专注时长 (例如 25min)
         val initialTime = if (newMode) 0L else settings.focusTime
 
-        // 3. 【关键修复】必须同步更新后台的 time 变量！
-        // 之前只更新了 UI 状态，导致 time 还是旧值，从而计算出错误的进度
         time = initialTime
-
         _timerState.update { current ->
             current.copy(
                 isFlowMode = newMode,
@@ -201,16 +205,27 @@ class TimerService : Service() {
         updateProgressSegments()
 
         if (_timerState.value.timerRunning) {
+            // 暂停逻辑
             setDoNotDisturb(false)
             notificationBuilder.clearActions().addTimerActions(this, R.drawable.play, getString(R.string.start))
             showTimerNotification(time.toInt(), paused = true)
             _timerState.update { it.copy(timerRunning = false) }
             pauseTime = SystemClock.elapsedRealtime()
+
+            // 【新增】暂停时释放锁，允许手机休眠省电
+            if (wakeLock.isHeld) wakeLock.release()
+
         } else {
+            // 开始逻辑
             if (_timerState.value.timerMode == TimerMode.FOCUS) setDoNotDisturb(true) else setDoNotDisturb(false)
             notificationBuilder.clearActions().addTimerActions(this, R.drawable.pause, getString(R.string.stop))
             _timerState.update { it.copy(timerRunning = true) }
             if (pauseTime != 0L) pauseDuration += SystemClock.elapsedRealtime() - pauseTime
+
+            // 【新增】开始计时时获取锁，防止 CPU 休眠
+            if (!wakeLock.isHeld) {
+                wakeLock.acquire(4 * 60 * 60 * 1000L) // 设置个超时时间(比如4小时)防止意外死锁
+            }
 
             var iterations = -1
 
@@ -387,6 +402,8 @@ class TimerService : Service() {
         if (_timerState.value.isFlowMode) {
             showTimerNotification(time.toInt(), paused = true, complete = true)
             _timerState.update { it.copy(timerRunning = false) }
+            // 【新增】心流模式结束，释放锁
+            if (wakeLock.isHeld) wakeLock.release()
             return
         }
 

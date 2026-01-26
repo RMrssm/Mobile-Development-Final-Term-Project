@@ -16,7 +16,7 @@
  */
 
 package org.nsh07.pomodoro.ui
-
+import org.nsh07.pomodoro.ui.timerScreen.AlwaysOnDisplay
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -289,7 +289,8 @@ fun AppScreen(
                             setTimerFrequency = setTimerFrequency,
                             modifier = if (isAODEnabled) Modifier.clickable {
                                 if (backStack.size > 1) backStack.removeLastOrNull()
-                            } else Modifier
+                            } else Modifier,
+                            onAction = timerViewModel::onAction
                         )
                     }
 

@@ -138,6 +138,7 @@ fun TimerSettings(
     ) {
         listOf(
             listOf(
+                //1. 自动开始下一个
                 SettingsSwitchItem(
                     checked = settingsState.autostartNextSession,
                     icon = R.drawable.autoplay,
@@ -145,6 +146,7 @@ fun TimerSettings(
                     description = R.string.auto_start_next_timer_desc,
                     onClick = { onAction(SettingsAction.SaveAutostartNextSession(it)) }
                 ),
+                // 2. 勿扰模式 (包含权限检查)
                 SettingsSwitchItem(
                     checked = settingsState.dndEnabled,
                     enabled = !serviceRunning,
@@ -169,6 +171,7 @@ fun TimerSettings(
                 )
             ),
             listOf(
+                //3. 息屏显示 (AOD)
                 SettingsSwitchItem(
                     checked = settingsState.aodEnabled,
                     enabled = isPlus,
@@ -177,6 +180,7 @@ fun TimerSettings(
                     description = R.string.always_on_display_desc,
                     onClick = { onAction(SettingsAction.SaveAodEnabled(it)) }
                 ),
+                // 4. 安全 AOD
                 SettingsSwitchItem(
                     checked = settingsState.secureAod && isPlus,
                     enabled = isPlus && settingsState.aodEnabled,
@@ -258,6 +262,7 @@ fun TimerSettings(
                             stringResource(R.string.focus),
                             style = typography.titleSmallEmphasized
                         )
+                        // 专注时长
                         MinuteInputField(
                             state = focusTimeInputFieldState,
                             enabled = !serviceRunning,
@@ -280,6 +285,7 @@ fun TimerSettings(
                             stringResource(R.string.short_break),
                             style = typography.titleSmallEmphasized
                         )
+                        // 短休息时长
                         MinuteInputField(
                             state = shortBreakTimeInputFieldState,
                             enabled = !serviceRunning,
@@ -296,6 +302,7 @@ fun TimerSettings(
                             stringResource(R.string.long_break),
                             style = typography.titleSmallEmphasized
                         )
+                        // 长休息时长
                         MinuteInputField(
                             state = longBreakTimeInputFieldState,
                             enabled = !serviceRunning,

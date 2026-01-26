@@ -95,7 +95,7 @@ fun AlarmSettings(
     val context = LocalContext.current
 
     var alarmName by remember { mutableStateOf("...") }
-
+// 1. 异步获取当前铃声名称用于显
     LaunchedEffect(settingsState.alarmSoundUri) {
         withContext(Dispatchers.IO) {
             alarmName =
@@ -103,7 +103,7 @@ fun AlarmSettings(
                     ?.getTitle(context) ?: ""
         }
     }
-
+// 2. 注册系统铃声选择器的回调
     val ringtonePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -138,6 +138,7 @@ fun AlarmSettings(
     ) {
         listOf(
             listOf(
+                // 声音开关
                 SettingsSwitchItem(
                     checked = settingsState.alarmEnabled,
                     icon = R.drawable.alarm_on,
@@ -145,6 +146,7 @@ fun AlarmSettings(
                     description = R.string.alarm_desc,
                     onClick = { onAction(SettingsAction.SaveAlarmEnabled(it)) }
                 ),
+                // 振动开关
                 SettingsSwitchItem(
                     checked = settingsState.vibrateEnabled,
                     icon = R.drawable.mobile_vibrate,
@@ -154,6 +156,7 @@ fun AlarmSettings(
                 )
             ),
             listOf(
+                //耳机模式
                 SettingsSwitchItem(
                     checked = settingsState.mediaVolumeForAlarm,
                     collapsible = true,

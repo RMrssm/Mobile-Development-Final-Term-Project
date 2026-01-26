@@ -1,21 +1,9 @@
 /*
  * Copyright (c) 2025 Nishant Mishra
- *
- * This file is part of Tomato - a minimalist pomodoro timer for Android.
- *
- * Tomato is free software: you can redistribute it and/or modify it under the terms of the GNU
- * General Public License as published by the Free Software Foundation, either version 3 of the
- * License, or (at your option) any later version.
- *
- * Tomato is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
- * the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
- * Public License for more details.
- *
- * You should have received a copy of the GNU General Public License along with Tomato.
- * If not, see <https://www.gnu.org/licenses/>.
+ * Modified for FocusFlow by User (Added Alarm Dialog & Interactions)
  */
 
-package org.nsh07.pomodoro.ui
+package org.nsh07.pomodoro.ui.timerScreen // 注意：你的截图显示它在 ui/timerScreen 下
 
 import android.app.Activity
 import android.view.WindowManager
@@ -26,14 +14,19 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.motionScheme
+import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +43,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -63,22 +57,31 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import kotlinx.coroutines.delay
+import org.nsh07.pomodoro.R
 import org.nsh07.pomodoro.ui.theme.AppFonts.googleFlex400
 import org.nsh07.pomodoro.ui.theme.TomatoTheme
-import org.nsh07.pomodoro.ui.timerScreen.TimerScreen
+import org.nsh07.pomodoro.ui.timerScreen.viewModel.TimerAction
 import org.nsh07.pomodoro.ui.timerScreen.viewModel.TimerMode
 import org.nsh07.pomodoro.ui.timerScreen.viewModel.TimerState
 import kotlin.random.Random
 
-/**
- * Always On Display composable. Must be called within a [SharedTransitionScope] which allows
- * animating the clock and progress indicator
- *
- * @param timerState [TimerState] instance. This must be the same instance as the one used on the
- * root [TimerScreen] composable
- * @param progress lambda that returns the current progress of the clock
- * randomized offset for the clock to allow smooth motion with sharedBounds
- */
+// 鼓励语 - 保持一致性
+private val FOCUS_COMPLETE_QUOTES = listOf(
+    "辛苦啦～ 让眼睛和大脑轻轻歇一会儿吧",
+    "认真的你超棒呀，喝杯温茶慢慢放松一下",
+    "专注了这么久，该给身心充点温柔的能量啦",
+    "做得真好呀～ 停下来感受下身边的小惬意吧",
+    "累啦就歇歇呀，你的努力已经闪闪发光啦"
+)
+
+private val BREAK_COMPLETE_QUOTES = listOf(
+    "休息得刚刚好～ 带着轻松的心情，慢慢回到学习节奏吧",
+    "温柔蓄力结束啦～ 接下来的学习时光，你也会超顺利呀",
+    "休息够啦，带着满满的能量，继续往前慢慢走呀",
+    "短暂的放松后，再轻轻拾起书本吧，你一直都很棒呢",
+    "休息得很惬意呀～ 现在可以慢慢投入学习，继续发光啦"
+)
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SharedTransitionScope.AlwaysOnDisplay(
@@ -86,6 +89,7 @@ fun SharedTransitionScope.AlwaysOnDisplay(
     secureAod: Boolean,
     progress: () -> Float,
     setTimerFrequency: (Float) -> Unit,
+    onAction: (TimerAction) -> Unit, // 【新增】回调函数
     modifier: Modifier = Modifier
 ) {
     var sharedElementTransitionComplete by remember { mutableStateOf(false) }
@@ -97,6 +101,24 @@ fun SharedTransitionScope.AlwaysOnDisplay(
 
     val window = remember { (view.context as Activity).window }
     val insetsController = remember { WindowCompat.getInsetsController(window, view) }
+
+    // 处理鼓励语逻辑
+    var currentEncouragement by remember { mutableStateOf("") }
+    LaunchedEffect(timerState.alarmRinging) {
+        if (timerState.alarmRinging) {
+            if (timerState.isFlowMode) {
+                currentEncouragement = FOCUS_COMPLETE_QUOTES.random()
+            } else {
+                if (timerState.timerMode == TimerMode.SHORT_BREAK || timerState.timerMode == TimerMode.LONG_BREAK) {
+                    currentEncouragement = FOCUS_COMPLETE_QUOTES.random()
+                } else {
+                    currentEncouragement = BREAK_COMPLETE_QUOTES.random()
+                }
+            }
+        } else {
+            currentEncouragement = ""
+        }
+    }
 
     DisposableEffect(Unit) {
         setTimerFrequency(1f)
@@ -181,7 +203,7 @@ fun SharedTransitionScope.AlwaysOnDisplay(
     var xIncrement by remember { mutableIntStateOf(1) }
     var yIncrement by remember { mutableIntStateOf(1) }
 
-    LaunchedEffect(timerState.timeStr) { // Randomize position every minute
+    LaunchedEffect(timerState.timeStr) {
         if (sharedElementTransitionComplete) {
             val elementSize = 266.dp.toIntPx(density)
             if (windowInfo.containerSize.width - elementSize < x + xIncrement || x + xIncrement < 16)
@@ -198,6 +220,45 @@ fun SharedTransitionScope.AlwaysOnDisplay(
             .fillMaxSize()
             .background(surface)
     ) {
+        // 【新增】闹钟弹窗
+        if (timerState.alarmRinging && currentEncouragement.isNotEmpty()) {
+            AlertDialog(
+                onDismissRequest = {
+                    onAction(TimerAction.StopAlarm)
+                },
+                title = {
+                    Text(
+                        if (timerState.timerMode == TimerMode.FOCUS || timerState.isFlowMode) "休息结束" else "专注完成",
+                        textAlign = TextAlign.Center
+                    )
+                },
+                text = {
+                    Text(
+                        text = currentEncouragement,
+                        style = typography.titleMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            // 【关键修复】点击按钮调用 Action
+                            onAction(TimerAction.StopAlarm)
+                        }
+                    ) {
+                        Text("我知道了")
+                    }
+                },
+                icon = {
+                    Icon(
+                        painter = painterResource(id = R.drawable.play),
+                        contentDescription = null
+                    )
+                }
+            )
+        }
+
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier.offset {
@@ -278,7 +339,8 @@ private fun AlwaysOnDisplayPreview() {
                 timerState = timerState,
                 secureAod = true,
                 progress = progress,
-                setTimerFrequency = {}
+                setTimerFrequency = {},
+                onAction = {} // Preview 传入空实现
             )
         }
     }

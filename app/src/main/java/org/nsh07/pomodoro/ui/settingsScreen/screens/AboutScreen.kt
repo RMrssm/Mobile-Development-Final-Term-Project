@@ -103,6 +103,7 @@ fun AboutScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(16.dp)
                     ) {
+                        // (1) 应用图标
                         Icon(
                             painterResource(R.drawable.ic_launcher_monochrome),
                             tint = colorScheme.onPrimaryContainer,
@@ -115,6 +116,7 @@ fun AboutScreen(
                                 )
                         )
                         Spacer(Modifier.width(16.dp))
+                        // (2) 应用名称与版本号 (动态获取 BuildConfig)
                         Column {
                             Text(
                                 if (!isPlus) stringResource(R.string.app_name)
@@ -131,11 +133,10 @@ fun AboutScreen(
                         }
                         Spacer(Modifier.weight(1f))
 
-                        // 仅保留 GitHub 按钮，并修改链接
+                        // (3) GitHub 跳转按钮
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             FilledTonalIconButton(
                                 onClick = {
-                                    // 修改为你的仓库地址
                                     uriHandler.openUri("https://github.com/RMrssm/Mobile-Development-Final-Term-Project")
                                 },
                                 shapes = IconButtonDefaults.shapes()
